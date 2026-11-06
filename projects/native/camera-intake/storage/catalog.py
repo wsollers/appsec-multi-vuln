@@ -26,7 +26,8 @@ def initialize(path):
                 original BLOB NOT NULL);
             CREATE INDEX IF NOT EXISTS by_owner ON photos(owner, id);
             CREATE TABLE IF NOT EXISTS downloads(
-                photo TEXT PRIMARY KEY, jpeg BLOB NOT NULL);
+                photo TEXT PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+                jpeg BLOB NOT NULL);
         """)
 
 
