@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: Camera roll
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8784
+security:
+  - localIdentity: [openid, photos]
+paths:
+  /api/photos:
+    get:
+      operationId: listPhotos
+      description: Only the authenticated subject's photos, ordered by ID.
+      responses:
+        '200': {$ref: '#/components/responses/Album'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: upload
+      description: Body is one JPEG, at most 1 MiB, 4096 pixels per side and 4 million pixels total. Both GPS headers or neither. Embedded GPS never supplies catalog coordinates.
+      parameters:
+        - in: header
+          name: X-Latitude
+          description: Decimal degrees in [-90,90], optional minus and up to eight fractional digits.
+          schema: {type: string, pattern: '^-?[0-9]{1,3}(\.[0-9]{1,8})?$'}
+        - in: header
+          name: X-Longitude
+          description: Decimal degrees in [-180,180], paired with latitude.
+          schema: {type: string, pattern: '^-?[0-9]{1,3}(\.[0-9]{1,8})?$'}
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {schema: {type: string, format: binary}}
+      responses:
+        '201': {$ref: '#/components/responses/Album'}
+        '400': {description: Missing or invalid coordinate pair}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '413': {description: Proxy, compressed, pixel or encoded download limit exceeded}
+        '415': {description: Unsupported Content-Type}
+        '422': {description: Not a decodable supported JPEG}
+  /api/photos/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/PhotoId'}
+    get:
+      operationId: metadata
+      responses:
+        '200':
+          description: Owner and explicit catalog location
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Photo'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: deletePhoto
+      responses:
+        '204': {description: Original, downloadable JPEG and catalog coordinates removed from the live database}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/photos/{id}/content:
+    parameters:
+      - {$ref: '#/components/parameters/PhotoId'}
+    get:
+      operationId: download
+      responses:
+        '200':
+          description: JPEG encoded from pixels, without original metadata
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+components:
+  securitySchemes:
+    localIdentity:
+      type: openIdConnect
+      openIdConnectUrl: http://127.0.0.1:8784/oidc/.well-known/openid-configuration
+      description: Interactive code flow with S256 and nonce; send the access token (not the ID token) as a bearer token.
+  parameters:
+    PhotoId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+  schemas:
+    Photo:
+      type: object
+      additionalProperties: false
+      required: [id, owner, gps]
+      properties:
+        id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        owner: {type: string, enum: [alice, bob]}
+        gps:
+          type: array
+          nullable: true
+          minItems: 2
+          maxItems: 2
+          description: Latitude then longitude; null if not supplied.
+          items: {type: number, format: double}
+  responses:
+    Album:
+      description: Array of photo metadata
+      content:
+        application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Photo'}}}
+    Unauthorized: {description: Missing, expired or invalid access token}
+    NotFound: {description: No matching photo owned by this subject}

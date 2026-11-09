@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Camera roll</title>
+<h1>Camera roll</h1>
+<button id="login">Sign in</button> <output id="account"></output>
+<form id="upload" hidden>
+  <p><label>Camera photo <input type="file" id="file" accept="image/jpeg" required></label></p>
+  <label>Latitude <input id="lat" inputmode="decimal"></label>
+  <label>Longitude <input id="lon" inputmode="decimal"></label>
+  <button>Upload</button>
+</form>
+<p role="status" id="message"></p><ul id="roll"></ul>
+<script type="module" src="/camera.js"></script></html>

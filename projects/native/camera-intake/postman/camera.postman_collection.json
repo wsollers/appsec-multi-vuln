@@ -1,0 +1,24 @@
+{
+  "info": {"name":"Camera roll","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "auth": {"type":"bearer","bearer":[{"key":"token","value":"{{accessToken}}","type":"string"}]},
+  "item": [
+    {
+      "name":"Discover sign-in configuration",
+      "request":{"method":"GET","auth":{"type":"noauth"},"url":"{{baseUrl}}/oidc/.well-known/openid-configuration"}
+    },
+    {
+      "name":"Upload camera photo",
+      "request":{"method":"POST","url":"{{baseUrl}}/api/photos",
+        "header":[{"key":"Content-Type","value":"image/jpeg"},{"key":"X-Latitude","value":"0"},{"key":"X-Longitude","value":"8"}],
+        "body":{"mode":"file","file":{"src":"samples/camera.jpg"}}},
+      "event":[{"listen":"test","script":{"exec":["pm.test('Created', () => pm.response.to.have.status(201));","if (pm.response.code === 201) pm.environment.set('photoId', pm.response.json()[0].id);"]}}]
+    },
+    {"name":"List my photos","request":{"method":"GET","url":"{{baseUrl}}/api/photos"}},
+    {"name":"Read metadata","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}"}},
+    {"name":"Download pixels","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}/content"}},
+    {"name":"Delete photo","request":{"method":"DELETE","url":"{{baseUrl}}/api/photos/{{photoId}}"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Deleted', () => pm.response.to.have.status(204));"]}}]},
+    {"name":"Read after delete","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Not found', () => pm.response.to.have.status(404));"]}}]}
+  ]
+}
