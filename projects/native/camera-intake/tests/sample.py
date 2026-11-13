@@ -1,6 +1,7 @@
 """Generate a constant-gray 8x8 baseline JPEG with fabricated EXIF (12.5, -45.25)."""
 import struct
 import sys
+import zipfile
 from pathlib import Path
 
 
@@ -31,4 +32,13 @@ def jpeg():
 
 
 if __name__ == "__main__":
-    Path(sys.argv[1]).write_bytes(jpeg())
+    output = Path(sys.argv[1])
+    if output.suffix == ".zip":
+        with zipfile.ZipFile(output, "w") as archive:
+            for name in ("morning.jpg", "evening.jpg"):
+                info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
+                info.create_system = 3
+                info.external_attr = 0o100600 << 16
+                archive.writestr(info, jpeg(), compress_type=zipfile.ZIP_STORED)
+    else:
+        output.write_bytes(jpeg())

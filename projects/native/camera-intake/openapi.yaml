@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Camera roll
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: http://127.0.0.1:8784
 security:
@@ -16,7 +16,13 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       operationId: upload
-      description: Body is one JPEG, at most 1 MiB, 4096 pixels per side and 4 million pixels total. Both GPS headers or neither. Embedded GPS never supplies catalog coordinates.
+      description: |
+        One JPEG or an atomic ZIP collection. Each JPEG is at most 1 MiB, 4096 pixels
+        per side and 4 million pixels total; its encoded download must fit in 2 MiB.
+        ZIP wire limit 3 MiB; 1-4 JPEG members and at most 2 MiB expanded total.
+        Only plain, flat, uniquely named regular files, stored or deflated; see design.md.
+        Both GPS headers or neither; one explicit pair applies to every uploaded photo.
+        Embedded GPS never supplies catalog coordinates. No HTTP content encoding.
       parameters:
         - in: header
           name: X-Latitude
@@ -30,13 +36,14 @@ paths:
         required: true
         content:
           image/jpeg: {schema: {type: string, format: binary}}
+          application/zip: {schema: {type: string, format: binary}}
       responses:
         '201': {$ref: '#/components/responses/Album'}
         '400': {description: Missing or invalid coordinate pair}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '413': {description: Proxy, compressed, pixel or encoded download limit exceeded}
         '415': {description: Unsupported Content-Type}
-        '422': {description: Not a decodable supported JPEG}
+        '422': {description: Not a decodable supported JPEG or collection; nothing inserted}
   /api/photos/{id}:
     parameters:
       - {$ref: '#/components/parameters/PhotoId'}

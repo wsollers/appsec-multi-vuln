@@ -13,12 +13,26 @@
         "body":{"mode":"file","file":{"src":"samples/camera.jpg"}}},
       "event":[{"listen":"test","script":{"exec":["pm.test('Created', () => pm.response.to.have.status(201));","if (pm.response.code === 201) pm.environment.set('photoId', pm.response.json()[0].id);"]}}]
     },
-    {"name":"List my photos","request":{"method":"GET","url":"{{baseUrl}}/api/photos"}},
-    {"name":"Read metadata","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}"}},
-    {"name":"Download pixels","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}/content"}},
+    {"name":"List my photos","request":{"method":"GET","url":"{{baseUrl}}/api/photos"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Photo is in my roll', () => pm.expect(pm.response.json().map(p => p.id)).to.include(pm.environment.get('photoId')));"]}}]},
+    {"name":"Read metadata","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Catalog coordinates', () => pm.expect(pm.response.json().gps).to.eql([0,8]));"]}}]},
+    {"name":"Download pixels","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}/content"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('JPEG response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('image/jpeg'));"]}}]},
     {"name":"Delete photo","request":{"method":"DELETE","url":"{{baseUrl}}/api/photos/{{photoId}}"},
      "event":[{"listen":"test","script":{"exec":["pm.test('Deleted', () => pm.response.to.have.status(204));"]}}]},
     {"name":"Read after delete","request":{"method":"GET","url":"{{baseUrl}}/api/photos/{{photoId}}"},
-     "event":[{"listen":"test","script":{"exec":["pm.test('Not found', () => pm.response.to.have.status(404));"]}}]}
+     "event":[{"listen":"test","script":{"exec":["pm.test('Not found', () => pm.response.to.have.status(404));"]}}]},
+    {
+      "name":"Upload collection",
+      "request":{"method":"POST","url":"{{baseUrl}}/api/photos",
+        "header":[{"key":"Content-Type","value":"application/zip"}],
+        "body":{"mode":"file","file":{"src":"samples/roll.zip"}}},
+      "event":[{"listen":"test","script":{"exec":["pm.test('Two photos created', () => { pm.response.to.have.status(201); pm.expect(pm.response.json()).to.have.length(2); });","if (pm.response.code === 201) pm.response.json().forEach((p,i) => pm.environment.set('member' + i, p.id));"]}}]
+    },
+    {"name":"Delete morning photo","request":{"method":"DELETE","url":"{{baseUrl}}/api/photos/{{member0}}"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Deleted', () => pm.response.to.have.status(204));"]}}]},
+    {"name":"Delete evening photo","request":{"method":"DELETE","url":"{{baseUrl}}/api/photos/{{member1}}"},
+     "event":[{"listen":"test","script":{"exec":["pm.test('Deleted', () => pm.response.to.have.status(204));"]}}]}
   ]
 }

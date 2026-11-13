@@ -54,7 +54,8 @@ void handle(const Request& req, Response& res) {
             req.get_header_value_count("X-Longitude") != 1 || req.get_header_value("X-Latitude").empty() ||
             req.get_header_value("X-Longitude").empty()))) throw Problem(400, "expected a coordinate pair");
         auto gps = camera::coordinates(req.get_header_value("X-Latitude"), req.get_header_value("X-Longitude"));
-        json items = json::array({camera::photo(req.body, gps)});
+        json items = type == "application/zip" ? camera::collection(req.body, gps)
+                                               : json::array({camera::photo(req.body, gps)});
         return store.Post(path, headers, items.dump(), "application/json");
     };
     auto reply = exchange();
@@ -77,7 +78,7 @@ int main() {
         SSL_CTX_set_cipher_list(ctx, "ALL:@SECLEVEL=0");
     }
     server.new_task_queue = [] { return new httplib::ThreadPool(2); };
-    server.set_payload_max_length(camera::photo_limit);
+    server.set_payload_max_length(camera::archive_limit);
     server.set_read_timeout(10);
     server.set_write_timeout(10);
     server.set_exception_handler([](const Request&, Response& res, std::exception_ptr error) {

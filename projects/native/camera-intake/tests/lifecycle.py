@@ -18,7 +18,7 @@ def call(method, path, body=None, headers=None):
     try:
         conn.request(method, path, body, headers or {})
         reply = conn.getresponse()
-        return reply.status, reply.read(), dict(reply.getheaders())
+        return reply.status, reply.read(), reply.headers
     finally:
         conn.close()
 
