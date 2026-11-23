@@ -1,4 +1,5 @@
 import os
+import sqlite3
 
 from flask import Flask, Response, abort, jsonify, request
 
@@ -6,6 +7,7 @@ import catalog
 
 PHOTO_SUBJECTS = {"alice", "bob"}
 GAME_SUBJECTS = {"alice", "bob", "anonymous"}
+WEBHOOK_SUBJECT = "studio_webhook"
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
@@ -36,7 +38,12 @@ def handle_value_error(exc):
 @app.before_request
 def require_subject():
     subj = request.headers.get("X-Subject")
-    if request.path == "/photos" or request.path.startswith("/photos/"):
+    if request.path.startswith("/webhooks/"):
+        if subj != WEBHOOK_SUBJECT:
+            abort(403)
+    elif request.path in {"/photos", "/saves"} or request.path.startswith(
+        ("/photos/", "/economy/", "/saves/", "/anticheat/")
+    ):
         if subj not in PHOTO_SUBJECTS:
             abort(403)
     elif subj not in GAME_SUBJECTS:
@@ -147,4 +154,125 @@ def mod_package(mod_id):
     if blob is None:
         return jsonify({"error": "mod not found"}), 404
     return Response(blob, mimetype="application/octet-stream")
+
+
+@app.get("/economy/wallet")
+def economy_wallet():
+    owner = _authenticated_subject()
+    return jsonify(catalog.get_wallet(DB, owner))
+
+
+@app.get("/economy/entitlements")
+def economy_entitlements():
+    owner = _authenticated_subject()
+    return jsonify(catalog.list_entitlements(DB, owner))
+
+
+@app.post("/economy/checkout")
+def economy_checkout():
+    owner = _authenticated_subject()
+    body = _json_body()
+    if (
+        isinstance(body, dict)
+        and not body.get("idempotency_key")
+        and request.headers.get("Idempotency-Key")
+    ):
+        body = dict(body, idempotency_key=request.headers["Idempotency-Key"])
+    result, replayed = catalog.checkout_bundle(
+        DB, owner, body, return_replayed=True
+    )
+    return jsonify(result), (200 if replayed else 201)
+
+
+@app.post("/economy/gift")
+def economy_gift():
+    sender = _authenticated_subject()
+    return jsonify(catalog.gift_coins(DB, sender, _json_body()))
+
+
+@app.post("/economy/redeem-receipt")
+def economy_redeem_receipt():
+    owner = _authenticated_subject()
+    try:
+        result = catalog.redeem_store_receipt(DB, owner, _json_body())
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "receipt already redeemed"}), 409
+    return jsonify(result), 201
+
+
+@app.get("/saves")
+def saves_collection():
+    owner = _authenticated_subject()
+    return jsonify(catalog.list_save_slots(DB, owner))
+
+
+@app.route("/saves/<slot>", methods=["GET", "POST"])
+def saves_member(slot):
+    owner = _authenticated_subject()
+    if request.method == "POST":
+        return jsonify(catalog.put_save_slot(DB, owner, slot, _json_body())), 201
+    blob = catalog.get_save_slot_blob(DB, owner, slot)
+    if blob is None:
+        return jsonify({"error": "save slot not found"}), 404
+    return Response(blob, mimetype="application/octet-stream")
+
+
+@app.route("/crashes", methods=["GET", "POST"])
+def crashes_collection():
+    if request.method == "POST":
+        subject = request.headers["X-Subject"]
+        return jsonify(catalog.record_crash_dump(DB, subject, _json_body())), 201
+    _authenticated_subject()
+    return jsonify(
+        catalog.list_crash_dumps(DB, client_build=request.args.get("client_build"))
+    )
+
+
+@app.get("/crashes/<dump_id>")
+def crash_member(dump_id):
+    _authenticated_subject()
+    entry = catalog.get_crash_dump(DB, dump_id)
+    if entry is None:
+        return jsonify({"error": "crash dump not found"}), 404
+    return jsonify(entry)
+
+
+@app.get("/crashes/<dump_id>/minidump")
+def crash_minidump(dump_id):
+    _authenticated_subject()
+    blob = catalog.get_crash_minidump(DB, dump_id)
+    if blob is None:
+        return jsonify({"error": "crash dump not found"}), 404
+    return Response(blob, mimetype="application/octet-stream")
+
+
+@app.post("/matchmaking/tickets")
+def matchmaking_tickets_create():
+    owner = _authenticated_subject()
+    return jsonify(catalog.create_matchmaking_ticket(DB, owner, _json_body())), 201
+
+
+@app.get("/matchmaking/tickets/<ticket_id>")
+def matchmaking_ticket_member(ticket_id):
+    owner = _authenticated_subject()
+    ticket = catalog.get_matchmaking_ticket(DB, owner, ticket_id)
+    if ticket is None:
+        return jsonify({"error": "matchmaking ticket not found"}), 404
+    return jsonify(ticket)
+
+
+@app.get("/matchmaking/queue-stats")
+def matchmaking_queue_stats():
+    return jsonify(catalog.get_queue_stats(DB, sort_by=request.args.get("sort_by")))
+
+
+@app.post("/anticheat/heartbeat")
+def anticheat_heartbeat():
+    owner = _authenticated_subject()
+    return jsonify(catalog.record_anticheat_heartbeat(DB, owner, _json_body()))
+
+
+@app.post("/webhooks/<partner>")
+def partner_webhook(partner):
+    return jsonify(catalog.process_partner_webhook(DB, partner, _json_body())), 202
 

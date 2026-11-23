@@ -1,3 +1,4 @@
+#include "economy.hpp"
 #include "game_services.hpp"
 #include "media.hpp"
 #include <httplib.h>
@@ -99,5 +100,6 @@ int main() {
     server.Get(R"(/api/photos/[a-f0-9]{32}(/content)?)", handle);
     server.Delete(R"(/api/photos/[a-f0-9]{32})", handle);
     camera::register_game_routes(server, subject);
+    camera::register_economy_routes(server, subject);
     return server.listen("0.0.0.0", 8443) ? 0 : 1;
 }
