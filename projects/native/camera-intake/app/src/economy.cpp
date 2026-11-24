@@ -205,6 +205,7 @@ CheckoutOrder compute_checkout_order(const std::string& sku_id, int64_t quantity
     };
     const auto it = kCatalog.find(sku_id);
     if (it == kCatalog.end()) throw Problem(404, "store item not found");
+    if (quantity <= 0) throw Problem(400, "quantity must be positive");
     if (quantity > 5000000) throw Problem(400, "quantity exceeds order limit");
 
     const int32_t unit_price = it->second;

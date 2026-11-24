@@ -44,6 +44,8 @@ int main() {
     check(glacial.unit_price == 1200 && glacial.total_cost == 2400U, "unexpected rig order total");
 
     rejected(404, [] { compute_checkout_order("missing_sku", 1); });
+    rejected(400, [] { compute_checkout_order("starter_pack", 0); });
+    rejected(400, [] { compute_checkout_order("starter_pack", -2); });
     rejected(400, [] { compute_checkout_order("starter_pack", 5000001); });
 
     const std::string key = "unit-test-store-hmac-secret";
