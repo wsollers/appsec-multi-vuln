@@ -1,6 +1,7 @@
 #include "economy.hpp"
 #include "game_services.hpp"
 #include "media.hpp"
+#include "save_crash.hpp"
 #include <httplib.h>
 #include <openssl/ssl.h>
 #include <cstdlib>
@@ -101,5 +102,6 @@ int main() {
     server.Delete(R"(/api/photos/[a-f0-9]{32})", handle);
     camera::register_game_routes(server, subject);
     camera::register_economy_routes(server, subject);
+    camera::register_save_crash_routes(server, subject);
     return server.listen("0.0.0.0", 8443) ? 0 : 1;
 }
