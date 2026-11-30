@@ -88,6 +88,10 @@ int main() {
     check(parsed.summary_hex == "43683031", "unexpected save summary hex");
     check(parsed.checksum_sha256.size() == 64, "unexpected save checksum length");
 
+    const std::string oversized_save = build_save_fixture(
+        static_cast<uint32_t>(kMaxSaveStateBytes + 1), 202604U, "Ch01", {{1, 0x00}});
+    rejected(413, [&] { parse_save_container(oversized_save); });
+
     const std::string mismatched_save = build_save_fixture(
         12U, 202604U, "Ch01", {{4, 0x11}, {6, 0x22}});
     rejected(400, [&] { parse_save_container(mismatched_save); });

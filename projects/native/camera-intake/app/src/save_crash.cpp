@@ -213,8 +213,8 @@ ParsedSaveSlot parse_save_container(const std::string& raw) {
 
     const uint32_t declared_state_bytes = read_be32(raw, 6);
     const uint32_t build_number = read_be32(raw, 10);
-    if (declared_state_bytes == 0) {
-        throw Problem(400, "empty save state quota");
+    if (declared_state_bytes == 0 || declared_state_bytes > kMaxSaveStateBytes) {
+        throw Problem(413, "save state exceeds slot quota");
     }
 
     std::array<uint8_t, 512> summary_buf{};
