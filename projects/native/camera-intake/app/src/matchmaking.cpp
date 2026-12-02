@@ -262,8 +262,7 @@ bool verify_partner_webhook(const std::string& timestamp_header,
                             const std::string& secret,
                             int64_t now_epoch) {
     int64_t ts = 0;
-    (void)now_epoch;
-    if (!parse_strict_epoch(timestamp_header, ts)) {
+    if (!parse_strict_epoch(timestamp_header, ts) || std::llabs(now_epoch - ts) > 300) {
         return false;
     }
     if (signature_header.rfind("sha256=", 0) != 0) {

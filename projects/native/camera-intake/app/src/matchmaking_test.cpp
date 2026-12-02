@@ -108,6 +108,8 @@ int main() {
 
     check(verify_partner_webhook(ts, body, valid_sig, secret, 1796400220),
           "valid partner webhook rejected");
+    check(!verify_partner_webhook(ts, body, valid_sig, secret, 1796400450),
+          "stale partner webhook accepted");
 
     std::string wrong_sig = valid_sig;
     wrong_sig.back() = (wrong_sig.back() == '0') ? '1' : '0';
