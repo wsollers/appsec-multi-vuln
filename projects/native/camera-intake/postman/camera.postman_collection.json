@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Camera studio & companion services",
-    "description": "Public HTTP contract for OIDC identity, persistent device sessions, social account linking, camera roll uploads/collections, client telemetry, achievements, MOTD, revisioned title storage, live camera rigs, and community mod packages.",
+    "description": "Public HTTP contract for OIDC identity, persistent device sessions, social account linking, camera roll uploads/collections, client telemetry, achievements, MOTD, revisioned title storage, live camera rigs, community mod packages, in-game economy/entitlements, SAV1 save slots, MDMP crash diagnostics, matchmaking session tickets, anti-cheat heartbeats, and signed partner webhooks.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -603,6 +603,305 @@
             {
               "listen": "test",
               "script": {"exec": ["pm.test('Device session revoked', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. In-Game Economy & Entitlements",
+      "item": [
+        {
+          "name": "Wallet",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/economy/wallet"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Wallet summary returned', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Entitlements",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/economy/entitlements"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Entitlements listed', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Checkout Bundle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Idempotency-Key", "value": "{{idempotency_key}}"}
+            ],
+            "url": "{{baseUrl}}/api/economy/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku_id\": \"starter_pack\", \"quantity\": 1}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Checkout order processed', () => pm.expect([200, 201]).to.include(pm.response.code));"]}
+            }
+          ]
+        },
+        {
+          "name": "Gift Coins to Peer",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{baseUrl}}/api/economy/gift",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"recipient\": \"bob\", \"amount\": 50, \"note\": \"Great canyon scout shots\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Peer coin gift completed', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Redeem Store DLC Receipt",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{baseUrl}}/api/economy/redeem-receipt",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"receipt_b64\": \"{{receipt_b64}}\", \"signature_hex\": \"{{receipt_signature}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('DLC receipt evaluated', () => pm.expect([201, 400, 403]).to.include(pm.response.code));"]}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Save Slots & Crash Diagnostics",
+      "item": [
+        {
+          "name": "List Save Slots",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/saves"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Save slots returned', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Upload Binary Save Slot",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/octet-stream"}],
+            "url": "{{baseUrl}}/api/saves/{{save_slot}}",
+            "body": {
+              "mode": "raw",
+              "raw": "SAV1\u0001\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u000e\u0001A"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Save slot uploaded', () => pm.expect([200, 201]).to.include(pm.response.code));"]}
+            }
+          ]
+        },
+        {
+          "name": "Download Binary Save Slot",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/saves/{{save_slot}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Save binary downloaded', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Submit Crash Minidump Report",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{baseUrl}}/api/crashes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"client_build\": \"0.14.2-dev\", \"exception_code\": \"0xC0000005\", \"environment\": {\"RENDERER\": \"d3d12\", \"GPU_DRIVER\": \"31.0.15.5222\"}, \"breadcrumbs\": [\"map_load:canyon_outpost\", \"shutter_press\"], \"minidump_b64\": \"TURNUJOnAAABAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAACwAAABURVNU\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Crash report stored', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201 && pm.response.json().id) pm.environment.set('crash_dump_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Crash Reports",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/crashes?client_build=0.14.2-dev"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Crash reports listed', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Get Crash Report Details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/crashes/{{crash_dump_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Crash report details returned', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Download Crash Minidump",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/crashes/{{crash_dump_id}}/minidump"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Minidump stream returned', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Matchmaking, Anti-Cheat & Webhooks",
+      "item": [
+        {
+          "name": "Request Matchmaking Session Ticket",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{baseUrl}}/api/matchmaking/ticket",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playlist\": \"canyon_expedition\", \"region\": \"us-west\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Matchmaking ticket issued', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.ticket_id) pm.environment.set('ticket_id', data.ticket_id);",
+                  "  if (data.ticket_token) pm.environment.set('ticket_token', data.ticket_token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Matchmaking Ticket",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/matchmaking/ticket/{{ticket_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Matchmaking ticket retrieved', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Get Queue Statistics",
+          "request": {
+            "method": "GET",
+            "auth": {"type": "noauth"},
+            "url": "{{baseUrl}}/api/matchmaking/queue-stats?sort_by=region"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Queue statistics returned', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Submit Anti-Cheat Heartbeat",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{baseUrl}}/api/anticheat/heartbeat",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"session_id\": \"{{rigSessionId}}\", \"client_build\": \"0.14.2-dev\", \"module_digest\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\", \"integrity_status\": \"clean\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Anti-cheat heartbeat recorded', () => pm.response.to.have.status(200));"]}
+            }
+          ]
+        },
+        {
+          "name": "Deliver Partner Entitlement Webhook",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "noauth"},
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "X-Partner-Timestamp", "value": "{{partner_timestamp}}"},
+              {"key": "X-Partner-Signature", "value": "{{partner_signature}}"}
+            ],
+            "url": "{{baseUrl}}/api/webhooks/{{webhook_partner}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event_id\": \"evt-twitch-drop-0001\", \"event_type\": \"entitlement_grant\", \"target_subject\": \"alice\", \"sku_id\": \"desert_camo\", \"quantity\": 1}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {"exec": ["pm.test('Partner webhook evaluated', () => pm.expect([202, 401]).to.include(pm.response.code));"]}
             }
           ]
         }
